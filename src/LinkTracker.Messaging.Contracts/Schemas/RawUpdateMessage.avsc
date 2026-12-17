@@ -1,0 +1,64 @@
+{
+  "type": "record",
+  "name": "RawUpdateMessage",
+  "namespace": "LinkTracker.Messaging",
+  "fields": [
+	{
+	  "name": "id",
+	  "type": "string",
+	  "doc": "Уникальный идентификатор сообщения"
+	},
+	{
+	  "name": "linkUrl",
+	  "type": "string",
+	  "doc": "URL ссылки"
+	},
+	{
+	  "name": "title",
+	  "type": "string",
+	  "doc": "Заголовок обновления"
+	},
+	{
+	  "name": "content",
+	  "type": "string",
+	  "doc": "Содержание обновления"
+	},
+	{
+	  "name": "author",
+	  "type": "string",
+	  "doc": "Автор обновления"
+	},
+	{
+	  "name": "chatId",
+	  "type": "long",
+	  "doc": "ID чата в Telegram"
+	},
+	{
+	  "name": "userId",
+	  "type": "long",
+	  "doc": "ID пользователя"
+	},
+	{
+	  "name": "updatedAt",
+	  "type": {
+		"type": "long",
+		"logicalType": "timestamp-millis"
+	  },
+	  "doc": "Время обновления (Unix timestamp в миллисекундах)"
+	},
+	{
+	  "name": "source",
+	  "type": "string",
+	  "doc": "Источник обновления (GitHub, StackOverflow и т.д.)"
+	},
+	{
+	  "name": "metadata",
+	  "type": {
+		"type": "map",
+		"values": "string"
+	  },
+	  "default": {},
+	  "doc": "Дополнительные метаданные"
+	}
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "type": "record",
+  "name": "ProcessedUpdateMessage",
+  "namespace": "LinkTracker.Messaging",
+  "fields": [
+	{
+	  "name": "id",
+	  "type": "string",
+	  "doc": "Уникальный идентификатор сообщения"
+	},
+	{
+	  "name": "linkUrl",
+	  "type": "string",
+	  "doc": "URL ссылки"
+	},
+	{
+	  "name": "title",
+	  "type": "string",
+	  "doc": "Заголовок обновления"
+	},
+	{
+	  "name": "originalContent",
+	  "type": "string",
+	  "doc": "Оригинальное содержание"
+	},
+	{
+	  "name": "summarizedContent",
+	  "type": [
+		"null",
+		"string"
+	  ],
+	  "default": null,
+	  "doc": "Суммаризованное содержание (если применялась суммаризация)"
+	},
+	{
+	  "name": "author",
+	  "type": "string",
+	  "doc": "Автор обновления"
+	},
+	{
+	  "name": "chatId",
+	  "type": "long",
+	  "doc": "ID чата в Telegram"
+	},
+	{
+	  "name": "userId",
+	  "type": "long",
+	  "doc": "ID пользователя"
+	},
+	{
+	  "name": "updatedAt",
+	  "type": {
+		"type": "long",
+		"logicalType": "timestamp-millis"
+	  },
+	  "doc": "Время обновления"
+	},
+	{
+	  "name": "source",
+	  "type": "string",
+	  "doc": "Источник обновления"
+	},
+	{
+	  "name": "priority",
+	  "type": "int",
+	  "doc": "Приоритет обновления (1-10)"
+	},
+	{
+	  "name": "wasFiltered",
+	  "type": "boolean",
+	  "default": false,
+	  "doc": "Было ли отфильтровано"
+	},
+	{
+	  "name": "wasSummarized",
+	  "type": "boolean",
+	  "default": false,
+	  "doc": "Была ли применена суммаризация"
+	},
+	{
+	  "name": "metadata",
+	  "type": {
+		"type": "map",
+		"values": "string"
+	  },
+	  "default": {},
+	  "doc": "Дополнительные метаданные"
+	},
+	{
+	  "name": "processingMetadata",
+	  "type": {
+		"type": "record",
+		"name": "ProcessingMetadata",
+		"fields": [
+		  {
+			"name": "rawMessageId",
+			"type": "string",
+			"doc": "ID исходного сообщения"
+		  },
+		  {
+			"name": "processedAt",
+			"type": {
+			  "type": "long",
+			  "logicalType": "timestamp-millis"
+			},
+			"doc": "Время обработки"
+		  },
+		  {
+			"name": "processedBy",
+			"type": "string",
+			"default": "ai-agent",
+			"doc": "Сервис, который обработал сообщение"
+		  },
+		  {
+			"name": "contentLengthBefore",
+			"type": "int",
+			"default": 0,
+			"doc": "Длина контента до обработки"
+		  },
+		  {
+			"name": "contentLengthAfter",
+			"type": "int",
+			"default": 0,
+			"doc": "Длина контента после обработки"
+		  },
+		  {
+			"name": "summarizerUsed",
+			"type": [
+			  "null",
+			  "string"
+			],
+			"default": null,
+			"doc": "Используемый summarizer (если была применена суммаризация)"
+		  }
+		]
+	  },
+	  "doc": "Метаданные обработки"
+	}
+  ]
+}

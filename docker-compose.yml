@@ -1,0 +1,483 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: linktracker
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - link-tracker-network
+
+  # Zookeeper для координации Kafka кластера
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_SYNC_LIMIT: 5
+      ZOOKEEPER_INIT_LIMIT: 10
+    ports:
+      - "127.0.0.1:2181:2181"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Kafka Broker 1
+  kafka-broker-1:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-broker-1:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+    ports:
+      - "127.0.0.1:9092:9092"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "29092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # Kafka Broker 2
+  kafka-broker-2:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-broker-2:29092,PLAINTEXT_HOST://localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+    ports:
+      - "127.0.0.1:9093:9093"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "29092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # Kafka Broker 3
+  kafka-broker-3:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-broker-3:29092,PLAINTEXT_HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+    ports:
+      - "127.0.0.1:9094:9094"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "29092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # Kafka UI для мониторинга
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    depends_on:
+      - kafka-broker-1
+      - kafka-broker-2
+      - kafka-broker-3
+    environment:
+      KAFKA_CLUSTERS_0_NAME: LinkTracker
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-broker-1:29092,kafka-broker-2:29092,kafka-broker-3:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - link-tracker-network
+
+  # Confluent Schema Registry для управления Avro схемами
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.0
+    depends_on:
+      kafka-broker-1:
+        condition: service_healthy
+      kafka-broker-2:
+        condition: service_healthy
+      kafka-broker-3:
+        condition: service_healthy
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka-broker-1:29092,kafka-broker-2:29092,kafka-broker-3:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_CONNECTION_URL: zookeeper:2181
+      SCHEMA_REGISTRY_KAFKASTORE_SECURITY_PROTOCOL: PLAINTEXT
+      SCHEMA_REGISTRY_DEBUG: 'true'
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/subjects"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Инициализация топиков Kafka
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      kafka-broker-1:
+        condition: service_healthy
+      kafka-broker-2:
+        condition: service_healthy
+      kafka-broker-3:
+        condition: service_healthy
+    entrypoint: >
+      bash -ec "
+      echo 'Создание топиков Kafka...';
+      kafka-topics --bootstrap-server kafka-broker-1:29092 --create --if-not-exists --topic link-updates --partitions 3 --replication-factor 3 --config retention.ms=604800000 --config min.insync.replicas=2;
+      kafka-topics --bootstrap-server kafka-broker-1:29092 --create --if-not-exists --topic link-updates-dlq --partitions 1 --replication-factor 3 --config retention.ms=2592000000;
+      kafka-topics --bootstrap-server kafka-broker-1:29092 --create --if-not-exists --topic link.raw-updates --partitions 3 --replication-factor 3;
+      kafka-topics --bootstrap-server kafka-broker-1:29092 --create --if-not-exists --topic link.processed-updates --partitions 3 --replication-factor 3;
+      kafka-topics --bootstrap-server kafka-broker-1:29092 --list;
+      kafka-topics --bootstrap-server kafka-broker-1:29092 --describe;
+      "
+    networks:
+      - link-tracker-network
+
+  # LinkTracker Bot Service
+  bot:
+    build:
+      context: .
+      args:
+        SERVICE: Bot
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-broker-1:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8081
+      BOT_PORT: 8081
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=linktracker;Username=postgres;Password=postgres"
+      BotConfiguration__BotToken: "${BOT_TOKEN:-}"
+      BotConfiguration__PollingEnabled: "${BOT_POLLING_ENABLED:-true}"
+      ScrapperGrpcUrl: http://scrapper:5002
+      Kafka__BootstrapServers: kafka-broker-1:29092,kafka-broker-2:29092,kafka-broker-3:29092
+      Kafka__TopicName: link-updates
+      Kafka__ConsumerGroupId: link-tracker-bot
+      DeadLetterQueue__Enabled: "true"
+      DeadLetterQueue__TopicName: link-updates-dlq
+      DeadLetterQueue__MaxRetries: "3"
+      DeadLetterQueue__RetryBackoffMs: "1000"
+      SchemaRegistry__Url: http://schema-registry:8081
+      SchemaRegistry__BasicAuthUsername: ""
+      SchemaRegistry__BasicAuthPassword: ""
+      Outbox__ProcessingIntervalSeconds: "5"
+      Outbox__BatchSize: "50"
+    ports:
+      - "127.0.0.1:5000:8081"
+      - "127.0.0.1:8011:8011"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "bash", "/app/healthcheck.sh", "8081"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # LinkTracker Scrapper Service
+  scrapper:
+    build:
+      context: .
+      args:
+        SERVICE: Scrapper
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-broker-1:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      valkey-cluster-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080;http://+:5002"
+      SCRAPPER_PORT: 8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=linktracker;Username=postgres;Password=postgres"
+      BotApiUrl: http://bot:8081
+      BotGrpcUrl: http://bot:5004
+      GitHubClient__Token: "${GITHUB_TOKEN:-}"
+      StackOverflowClient__AccessToken: "${STACKOVERFLOW_TOKEN:-}"
+      NotificationTransport__Type: Kafka
+      Kafka__BootstrapServers: kafka-broker-1:29092,kafka-broker-2:29092,kafka-broker-3:29092
+      Kafka__TopicName: link-updates
+      Kafka__ConsumerGroupId: link-tracker-bot
+      Kafka__MaxRetries: 3
+      Valkey__Endpoints: "valkey-node-1:6379,valkey-node-2:6380,valkey-node-3:6381"
+      Valkey__LinksCacheTtlSeconds: "300"
+      Valkey__EnableClientSideCaching: "false"
+      Valkey__ConnectTimeoutMs: "5000"
+      Valkey__MaxRetries: "3"
+      Valkey__EnableLogging: "false"
+      Logging__LogLevel__Default: Information
+      Logging__LogLevel__Microsoft.AspNetCore: Debug
+      Logging__LogLevel__Grpc: Debug
+    ports:
+      - "127.0.0.1:5001:8080"
+      - "127.0.0.1:5002:5002"
+      - "127.0.0.1:8010:8010"
+    networks:
+      - link-tracker-network
+    healthcheck:
+      test: ["CMD", "bash", "/app/healthcheck.sh", "8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Enable Redis-compatible cluster metadata for StackExchange.Redis.
+  # Valkey кластер для распределённого кэширования (3 ноды)
+  valkey-node-1:
+    image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    command: valkey-server --port 6379 --extended-redis-compatibility yes --cluster-enabled yes --cluster-config-file nodes-1.conf --cluster-node-timeout 5000 --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - valkey_data_1:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-p", "6379", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - link-tracker-network
+    restart: unless-stopped
+
+  valkey-node-2:
+    image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    command: valkey-server --port 6380 --extended-redis-compatibility yes --cluster-enabled yes --cluster-config-file nodes-2.conf --cluster-node-timeout 5000 --appendonly yes
+    ports:
+      - "127.0.0.1:6380:6380"
+    volumes:
+      - valkey_data_2:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-p", "6380", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - link-tracker-network
+    restart: unless-stopped
+
+  valkey-node-3:
+    image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    command: valkey-server --port 6381 --extended-redis-compatibility yes --cluster-enabled yes --cluster-config-file nodes-3.conf --cluster-node-timeout 5000 --appendonly yes
+    ports:
+      - "127.0.0.1:6381:6381"
+    volumes:
+      - valkey_data_3:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-p", "6381", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - link-tracker-network
+    restart: unless-stopped
+
+  # Инициализация Valkey кластера
+  valkey-cluster-init:
+    image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    depends_on:
+      valkey-node-1:
+        condition: service_healthy
+      valkey-node-2:
+        condition: service_healthy
+      valkey-node-3:
+        condition: service_healthy
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        if valkey-cli -h valkey-node-1 cluster info | grep -q 'cluster_slots_assigned:0'; then
+          valkey-cli --cluster create valkey-node-1:6379 valkey-node-2:6380 valkey-node-3:6381 --cluster-replicas 0 --cluster-yes
+        else
+          # A new Compose network can assign different IPs to the persisted nodes.
+          for i in 1 2 3; do
+            for j in 1 2 3; do
+              if [ "$$i" != "$$j" ]; then
+                ip=$$(getent ahostsv4 "valkey-node-$$j" | awk 'NR==1 {print $$1}')
+                valkey-cli -h "valkey-node-$$i" -p $$((6378+i)) cluster meet "$$ip" $$((6378+j))
+              fi
+            done
+          done
+        fi
+        for attempt in {1..45}; do
+          ready=0
+          for i in 1 2 3; do
+            if valkey-cli -h "valkey-node-$$i" -p $$((6378+i)) cluster info | grep -q 'cluster_state:ok'; then
+              ready=$$((ready+1))
+            fi
+          done
+          if [ "$$ready" = 3 ]; then exit 0; fi
+          sleep 1
+        done
+        echo 'Valkey cluster did not become ready' >&2
+        exit 1
+    networks:
+      - link-tracker-network
+
+  # LinkTracker AI Agent Service
+  ai-agent:
+    build:
+      context: .
+      args:
+        SERVICE: AiAgent
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-broker-1:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5003
+      Kafka__BootstrapServers: kafka-broker-1:29092,kafka-broker-2:29092,kafka-broker-3:29092
+      Kafka__ConsumerGroupId: ai-agent
+      Kafka__RawUpdatesTopic: link.raw-updates
+      Kafka__ProcessedUpdatesTopic: link.processed-updates
+      AiAgent__Filtering__Enabled: "true"
+      AiAgent__Filtering__MinContentLength: "10"
+      AiAgent__Summarization__Enabled: "true"
+      AiAgent__Summarization__SummarizerType: "Truncate"
+      AiAgent__Summarization__TextThreshold: "500"
+      AiAgent__Summarization__MaxSummaryLength: "300"
+      AiAgent__Summarization__YandexGptApiKey: ""
+      AiAgent__Summarization__YandexGptModelUri: ""
+      AiAgent__Prioritization__Enabled: "true"
+      AiAgent__Prioritization__DefaultPriority: "5"
+      AiAgent__Prioritization__MaxPriority: "10"
+      AiAgent__Prioritization__MinPriority: "1"
+      AiAgent__Prioritization__SummarizedContentBonus: "2"
+      SchemaRegistry__Url: http://schema-registry:8081
+      DeadLetterQueue__Enabled: "true"
+      DeadLetterQueue__TopicName: link-updates-dlq
+      DeadLetterQueue__MaxRetries: "3"
+      DeadLetterQueue__RetryBackoffMs: "1000"
+    ports:
+      - "127.0.0.1:5003:5003"
+    healthcheck:
+      test: ["CMD", "bash", "/app/healthcheck.sh", "5003"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - link-tracker-network
+    restart: unless-stopped
+
+  # Prometheus для сбора метрик
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - link-tracker-network
+    restart: unless-stopped
+    depends_on:
+      - scrapper
+      - bot
+
+  # Grafana для визуализации метрик
+  grafana:
+    image: grafana/grafana-oss:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    networks:
+      - link-tracker-network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:
+  valkey_data_1:
+  valkey_data_2:
+  valkey_data_3:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  link-tracker-network:
+    driver: bridge

@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+option csharp_namespace = "LinkTracker.Scrapper.Protos";
+
+package scrapper;
+
+service TelegramChatService {
+  rpc RegisterChat (RegisterChatRequest) returns (RegisterChatResponse);
+  rpc RemoveChat (RemoveChatRequest) returns (RemoveChatResponse);
+}
+
+message RegisterChatRequest {
+  int64 chat_id = 1;
+}
+
+message RegisterChatResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message RemoveChatRequest {
+  int64 chat_id = 1;
+}
+
+message RemoveChatResponse {
+  bool success = 1;
+  string message = 2;
+}

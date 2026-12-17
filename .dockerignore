@@ -1,0 +1,17 @@
+**
+!Directory.Build.props
+!docker/
+!docker/healthcheck.sh
+!src/
+!src/**
+src/LinkTracker.Tests/
+**/bin/
+**/obj/
+**/*.user
+**/logs/
+**/*.log
+**/.env*
+**/*.pem
+**/*.pfx
+**/*.key
+**/appsettings.*.json

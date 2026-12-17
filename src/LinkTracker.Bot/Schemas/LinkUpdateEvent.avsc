@@ -1,0 +1,64 @@
+{
+  "type": "record",
+  "name": "LinkUpdateEvent",
+  "namespace": "LinkTracker.Events",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "long",
+      "doc": "Уникальный идентификатор события в Outbox"
+    },
+    {
+      "name": "chatId",
+      "type": "long",
+      "doc": "ID чата в Telegram"
+    },
+    {
+      "name": "linkId",
+      "type": "long",
+      "doc": "ID ссылки"
+    },
+    {
+      "name": "eventType",
+      "type": "string",
+      "doc": "Тип события (LinkAdded, LinkUpdated, LinkRemoved и т.д.)"
+    },
+    {
+      "name": "url",
+      "type": "string",
+      "doc": "URL ссылки"
+    },
+    {
+      "name": "description",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Описание ссылки"
+    },
+    {
+      "name": "tags",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "doc": "Теги ассоциированные со ссылкой"
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Время события в мс со времени Unix epoch"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "default": "link-tracker-bot",
+      "doc": "Источник события"
+    }
+  ],
+  "doc": "События об обновлении ссылок в систему"
+}

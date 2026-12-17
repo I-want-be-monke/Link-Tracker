@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+option csharp_namespace = "LinkTracker.Bot.Protos";
+
+package bot;
+
+service LinkUpdateService {
+  rpc NotifyLinkUpdate (LinkUpdateNotification) returns (NotifyLinkUpdateResponse);
+}
+
+message LinkUpdateNotification {
+  int64 chat_id = 1;
+  string url = 2;
+  string description = 3;
+}
+
+message NotifyLinkUpdateResponse {
+  bool success = 1;
+  string message = 2;
+}

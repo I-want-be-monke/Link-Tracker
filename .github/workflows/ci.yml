@@ -1,0 +1,22 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - run: docker info
+      - run: docker compose --env-file .env.example config --quiet
+      - run: dotnet restore linktracker.sln
+      - run: dotnet build linktracker.sln -c Release --no-restore
+      - run: dotnet test linktracker.sln -c Release --no-build --filter "FullyQualifiedName!~LoadTestDataTests"
+      - run: docker compose --env-file .env.example build
